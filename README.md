@@ -22,9 +22,23 @@ brew trust --formula lazyman-ian/goku/devq
 brew install lazyman-ian/goku/devq
 ```
 
-Use `brew upgrade lazyman-ian/goku/devq` for updates. To inspect examples,
-look under `$(brew --prefix lazyman-ian/goku/devq)/share/devq/examples`.
-The formula leaves user configuration and agent settings untouched.
+## Upgrade devq
+
+**Moving from 1.x to 2.x?** Pause new submissions and let all running and
+queued 1.x commands finish first. The versions use different slot locks.
+Update wrappers that used `--light` or `--heavy` and check whether an old
+`workers` setting still caps each job. See the
+[migration guide](https://github.com/lazyman-ian/devq/blob/main/docs/upgrading.md).
+
+```sh
+brew update
+brew upgrade lazyman-ian/goku/devq
+"$(brew --prefix lazyman-ian/goku/devq)/bin/devq" --version
+```
+
+The formula leaves user configuration and agent settings untouched. If you
+use multiple installations, check the executable selected by each agent.
+Examples live under `$(brew --prefix lazyman-ian/goku/devq)/share/devq/examples`.
 
 ## Formula updates
 
