@@ -1,15 +1,15 @@
 class Devq < Formula
   desc "Share a build and test queue across local projects"
   homepage "https://github.com/lazyman-ian/devq"
-  version "1.0.0"
+  version "2.0.1"
   license "MIT"
 
   if Hardware::CPU.arm?
     url "https://github.com/lazyman-ian/devq/releases/download/v#{version}/devq-#{version}-aarch64-apple-darwin.tar.gz"
-    sha256 "4babfad594e77f97538972900f065f5cac6491278989809c0546d5dc5b75fe2e"
+    sha256 "88c89a6973f218ac7fb1e51e2b17ec5601756421cf3ae06fbd406bb780aee369"
   else
     url "https://github.com/lazyman-ian/devq/releases/download/v#{version}/devq-#{version}-x86_64-apple-darwin.tar.gz"
-    sha256 "fce56ef8f2defeea19d30930c8f9120278bdbec9fbf0cbdeb0b6b73bc786adc6"
+    sha256 "8a09b3c869c7c468933246eca4fb01336646dfa36cd5bcd35aaebc981df2b719"
   end
 
   depends_on :macos
