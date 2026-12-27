@@ -13,8 +13,13 @@ on:
       - scripts/update-devq.py
       - .github/workflows/devq.yml
   schedule:
-    - cron: "19 7 * * *"
+    - cron: "19 1,7,13,19 * * *"
   workflow_dispatch:
+    inputs:
+      trial:
+        description: Test the committed formula on macOS 26 without publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +30,8 @@ concurrency:
 
 jobs:
   prepare:
+    env:
+      CHECK_LATEST: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.trial) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -45,12 +52,11 @@ jobs:
         run: |
           set -euo pipefail
           repo=lazyman-ian/devq
-          case "$GITHUB_EVENT_NAME" in
-            schedule|workflow_dispatch)
-              tag="$(gh release view --repo "$repo" --json tagName --jq .tagName)" ;;
-            *)
-              tag="v$(awk -F '"' '/^  version / {print $2; exit}' Formula/devq.rb)" ;;
-          esac
+          if [[ "$CHECK_LATEST" == true ]]; then
+            tag="$(gh release view --repo "$repo" --json tagName --jq .tagName)"
+          else
+            tag="v$(awk -F '"' '/^  version / {print $2; exit}' Formula/devq.rb)"
+          fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           for arch in aarch64 x86_64; do
             file="devq-${tag#v}-$arch-apple-darwin.tar.gz"
@@ -66,9 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           mode=--check
-          case "$GITHUB_EVENT_NAME" in
-            schedule|workflow_dispatch) mode=--upgrade-only ;;
-          esac
+          if [[ "$CHECK_LATEST" == true ]]; then mode=--upgrade-only; fi
           python3 scripts/update-devq.py --version "$TAG" --assets "$RUNNER_TEMP/dist" "$mode"
           if ! git diff --quiet -- Formula/devq.rb; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -88,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: ${{ fromJSON(inputs.trial && '["macos-26","macos-26-intel"]' || '["macos-15","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -127,6 +131,7 @@ jobs:
     needs: [prepare, test]
     if: >-
       github.repository == 'lazyman-ian/homebrew-goku' &&
+      !inputs.trial &&
       github.ref == 'refs/heads/master' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
       needs.prepare.outputs.changed == 'true'
