@@ -43,10 +43,13 @@ Examples live under `$(brew --prefix lazyman-ian/goku/devq)/share/devq/examples`
 ## Formula updates
 
 The [devq workflow](.github/workflows/devq.yml) checks for a new stable
-release daily and can also be triggered manually. It verifies provenance for
+release every six hours and can also be triggered manually. It verifies provenance for
 both archives against the release tag and workflow. A deterministic generator
 updates the pinned SHA-256 values. Native installation and formula tests run
 on both Mac architectures before the workflow can update the formula.
+
+Select the manual macOS 26 trial to exercise the committed formula on Apple
+Silicon and Intel. Trial runs never publish formula updates.
 
 ## Other formulae
 
