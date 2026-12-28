@@ -5,12 +5,14 @@ on:
     branches: [master]
     paths:
       - Formula/devq.rb
-      - scripts/update-devq.py
+      - scripts/update-devq.mjs
+      - scripts/update-devq.test.mjs
       - .github/workflows/devq.yml
   pull_request:
     paths:
       - Formula/devq.rb
-      - scripts/update-devq.py
+      - scripts/update-devq.mjs
+      - scripts/update-devq.test.mjs
       - .github/workflows/devq.yml
   schedule:
     - cron: "19 1,7,13,19 * * *"
@@ -45,6 +47,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test offline formula generation
+        run: node --test scripts/update-devq.test.mjs
       - name: Verify both release archives
         id: release
         env:
@@ -73,7 +81,7 @@ jobs:
           set -euo pipefail
           mode=--check
           if [[ "$CHECK_LATEST" == true ]]; then mode=--upgrade-only; fi
-          python3 scripts/update-devq.py --version "$TAG" --assets "$RUNNER_TEMP/dist" "$mode"
+          node scripts/update-devq.mjs --version "$TAG" --assets "$RUNNER_TEMP/dist" "$mode"
           if ! git diff --quiet -- Formula/devq.rb; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "digest=$(sha256sum Formula/devq.rb | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
