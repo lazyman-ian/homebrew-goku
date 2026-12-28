@@ -41,6 +41,7 @@ jobs:
       attestations: read
     outputs:
       changed: ${{ steps.formula.outputs.changed }}
+      test: ${{ github.event_name != 'schedule' || steps.formula.outputs.changed == 'true' }}
       digest: ${{ steps.formula.outputs.digest }}
       tag: ${{ steps.release.outputs.tag }}
     steps:
@@ -94,20 +95,20 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
-  test:
+  apple:
+    name: Apple Silicon (primary)
     needs: prepare
-    if: github.event_name != 'schedule' || needs.prepare.outputs.changed == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.trial && '["macos-26","macos-26-intel"]' || '["macos-15","macos-15-intel"]') }}
-    runs-on: ${{ matrix.os }}
+    if: needs.prepare.outputs.test == 'true'
+    runs-on: ${{ inputs.trial && 'macos-26' || 'xcode-27' }}
+    continue-on-error: ${{ !inputs.trial }}
     timeout-minutes: 15
-    env:
+    outputs: &test-outputs
+      passed: ${{ steps.formula.outputs.passed }}
+    env: &brew-env
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_ANALYTICS: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
-    steps:
+    steps: &brew-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -117,6 +118,7 @@ jobs:
           name: devq-formula
           path: Formula
       - name: Install and test this formula on a clean runner
+        id: formula
         env:
           DIGEST: ${{ needs.prepare.outputs.digest }}
         run: |
@@ -134,10 +136,66 @@ jobs:
           brew style "$path"
           brew install --formula "$tap/devq"
           brew test "$tap/devq"
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+
+  apple-fallback:
+    name: Apple Silicon (fallback)
+    # Both attempts must use the same candidate and digest from prepare.
+    needs: [prepare, apple]
+    if: >-
+      !cancelled() && !inputs.trial && needs.prepare.result == 'success' &&
+      needs.prepare.outputs.test == 'true' && needs.apple.outputs.passed != 'true'
+    runs-on: macos-26
+    timeout-minutes: 15
+    outputs: *test-outputs
+    env: *brew-env
+    steps: *brew-steps
+
+  intel:
+    name: Intel
+    needs: prepare
+    if: needs.prepare.outputs.test == 'true'
+    runs-on: ${{ inputs.trial && 'macos-26-intel' || 'macos-15-intel' }}
+    timeout-minutes: 15
+    outputs: *test-outputs
+    env: *brew-env
+    steps: *brew-steps
+
+  test:
+    name: Verify native formula tests
+    needs: [prepare, apple, apple-fallback, intel]
+    if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    outputs:
+      verified: ${{ steps.verify.outputs.verified }}
+    env:
+      PRIMARY: ${{ needs.apple.outputs.passed }}
+      FALLBACK: ${{ needs.apple-fallback.outputs.passed }}
+      INTEL: ${{ needs.intel.outputs.passed }}
+    steps:
+      - name: Require a completed Homebrew test on each architecture
+        id: verify
+        run: |
+          if [[ "$PRIMARY" != true && "$FALLBACK" == true ]]; then
+            echo "::warning::The primary Apple Silicon check did not pass. macOS 26 passed."
+          fi
+          if [[ "$PRIMARY" != true && "$FALLBACK" != true ]]; then
+            echo "::error::No Apple Silicon runner completed the formula tests."
+            exit 1
+          fi
+          if [[ "$INTEL" != true ]]; then
+            echo "::error::Intel did not complete the formula tests."
+            exit 1
+          fi
+          echo "verified=true" >> "$GITHUB_OUTPUT"
 
   publish:
     needs: [prepare, test]
     if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      needs.test.result == 'success' && needs.test.outputs.verified == 'true' &&
       github.repository == 'lazyman-ian/homebrew-goku' &&
       !inputs.trial &&
       github.ref == 'refs/heads/master' &&

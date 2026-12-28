@@ -48,6 +48,12 @@ both archives against the release tag and workflow. A deterministic generator
 updates the pinned SHA-256 values. Native installation and formula tests run
 on both Mac architectures before the workflow can update the formula.
 
+Apple Silicon tests start on macOS 27 (`xcode-27`). If that job fails or
+cannot get a runner, macOS 26 tests the same formula. One complete Apple
+Silicon pass and a separate Intel pass are required. Re-run **Apple Silicon
+(primary)** to try 27 first again. Scheduled checks skip both architectures
+when the formula is current.
+
 Select the manual macOS 26 trial to exercise the committed formula on Apple
 Silicon and Intel. Trial runs never publish formula updates.
 
